@@ -1,0 +1,1637 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>漢字スライドショー</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@700;900&family=Noto+Sans+JP:wght@300;400;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+    <style>
+      :root {
+        --bg: #0a0a0f;
+        --card-bg: rgba(18, 16, 13, 0.65);
+        --fg: #f2e8d5;
+        --muted: #8a7e6e;
+        --accent: #c73e3a;
+        --accent-glow: rgba(199, 62, 58, 0.4);
+        --gold: #d4a853;
+        --gold-dim: rgba(212, 168, 83, 0.25);
+        --border: rgba(199, 62, 58, 0.18);
+        --card-size: min(330px, 78vw);
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: 'Noto Sans JP', sans-serif;
+        background: var(--bg);
+        color: var(--fg);
+        min-height: 100vh;
+        min-height: 100dvh;
+        overflow: hidden;
+        position: relative;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      /* === Latar === */
+      .bg-layer {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+      }
+      .bg-gradient {
+        background:
+          radial-gradient(ellipse 55% 45% at 50% 42%, rgba(199, 62, 58, 0.045) 0%, transparent 70%), radial-gradient(ellipse 80% 60% at 50% 50%, rgba(212, 168, 83, 0.025) 0%, transparent 60%),
+          radial-gradient(circle at 15% 85%, rgba(199, 62, 58, 0.035) 0%, transparent 35%), radial-gradient(circle at 85% 15%, rgba(212, 168, 83, 0.025) 0%, transparent 35%);
+      }
+      .bg-vignette {
+        background: radial-gradient(ellipse 70% 70% at 50% 50%, transparent 25%, rgba(0, 0, 0, 0.65) 100%);
+      }
+
+      #particles {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        pointer-events: none;
+      }
+
+      /* === Progress Bar === */
+      .progress-bar-container {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3px;
+        background: rgba(255, 255, 255, 0.04);
+        z-index: 11;
+      }
+      .progress-bar {
+        height: 100%;
+        background: linear-gradient(90deg, var(--accent), var(--gold));
+        transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        border-radius: 0 2px 2px 0;
+        box-shadow: 0 0 8px var(--accent-glow);
+      }
+
+      /* === Header === */
+      .header {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        padding: 1rem 1.4rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        z-index: 10;
+        gap: 0.5rem;
+      }
+      .title {
+        font-family: 'Noto Serif JP', serif;
+        font-size: 0.78rem;
+        color: var(--muted);
+        letter-spacing: 0.2em;
+        white-space: nowrap;
+      }
+      .header-center {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+      }
+      .progress-info {
+        font-size: 0.82rem;
+        color: var(--muted);
+        font-weight: 300;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+      }
+      .progress-info .num {
+        color: var(--gold);
+        font-weight: 600;
+        font-size: 0.9rem;
+      }
+
+      /* Tombol Pengaturan Durasi */
+      .btn-settings {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.4rem 0.7rem;
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        background: rgba(18, 16, 13, 0.5);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        color: var(--muted);
+        font-family: 'Noto Sans JP', sans-serif;
+        font-size: 0.72rem;
+        cursor: pointer;
+        transition: all 0.25s ease;
+        outline: none;
+        touch-action: manipulation;
+        position: relative;
+      }
+      .btn-settings:hover,
+      .btn-settings:focus-visible {
+        border-color: var(--gold-dim);
+        color: var(--gold);
+      }
+      .btn-settings .dur-val {
+        color: var(--gold);
+        font-weight: 600;
+      }
+      .btn-settings i {
+        font-size: 0.7rem;
+      }
+
+      /* Dropdown Pengaturan */
+      .settings-dropdown {
+        position: absolute;
+        top: calc(100% + 8px);
+        right: 0;
+        min-width: 180px;
+        padding: 0.8rem;
+        background: rgba(20, 18, 14, 0.95);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+        z-index: 50;
+        opacity: 0;
+        transform: translateY(-6px) scale(0.96);
+        pointer-events: none;
+        transition:
+          opacity 0.25s ease,
+          transform 0.25s ease;
+      }
+      .settings-dropdown.open {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        pointer-events: auto;
+      }
+      .settings-dropdown-label {
+        font-size: 0.68rem;
+        color: var(--muted);
+        letter-spacing: 0.1em;
+        margin-bottom: 0.6rem;
+        text-transform: uppercase;
+      }
+      .duration-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+      }
+      .duration-chip {
+        padding: 0.35rem 0.7rem;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        background: transparent;
+        color: var(--muted);
+        font-family: 'Noto Sans JP', sans-serif;
+        font-size: 0.75rem;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        outline: none;
+        touch-action: manipulation;
+      }
+      .duration-chip:hover {
+        border-color: var(--gold-dim);
+        color: var(--fg);
+      }
+      .duration-chip:focus-visible {
+        outline: 2px solid var(--gold);
+        outline-offset: 2px;
+      }
+      .duration-chip.active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+        box-shadow: 0 0 12px var(--accent-glow);
+      }
+
+      /* === Kontainer Utama === */
+      .container {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        min-height: 100dvh;
+        padding: 1rem;
+      }
+
+      .slide-area {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1rem;
+      }
+
+      /* === Dekorasi Garis === */
+      .deco-line {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        opacity: 0.3;
+      }
+      .deco-line span {
+        display: block;
+        height: 1px;
+        width: 36px;
+        background: linear-gradient(90deg, transparent, var(--gold), transparent);
+      }
+      .deco-line i {
+        color: var(--gold);
+        font-size: 0.35rem;
+      }
+
+      /* === Kartu Kanji === */
+      .kanji-card {
+        position: relative;
+        width: var(--card-size);
+        height: var(--card-size);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--card-bg);
+        backdrop-filter: blur(24px);
+        -webkit-backdrop-filter: blur(24px);
+        box-shadow:
+          0 0 80px rgba(199, 62, 58, 0.04),
+          inset 0 1px 0 rgba(255, 255, 255, 0.03),
+          inset 0 0 80px rgba(0, 0, 0, 0.35);
+        overflow: hidden;
+        transition:
+          border-color 0.4s ease,
+          box-shadow 0.4s ease,
+          cursor 0.2s ease;
+      }
+      .kanji-card::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: 10px;
+        background: linear-gradient(135deg, rgba(199, 62, 58, 0.07) 0%, transparent 50%, rgba(212, 168, 83, 0.04) 100%);
+        pointer-events: none;
+      }
+      .kanji-card::after {
+        content: '';
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+        border: 1px solid rgba(199, 62, 58, 0.08);
+        border-radius: 6px;
+        pointer-events: none;
+        transition: border-color 0.4s ease;
+      }
+
+      /* Kartu bisa diklik saat pause */
+      .kanji-card.clickable {
+        cursor: pointer;
+      }
+      .kanji-card.clickable:hover {
+        border-color: var(--gold-dim);
+        box-shadow:
+          0 0 80px rgba(199, 62, 58, 0.04),
+          0 0 30px rgba(212, 168, 83, 0.06),
+          inset 0 1px 0 rgba(255, 255, 255, 0.03),
+          inset 0 0 80px rgba(0, 0, 0, 0.35);
+      }
+      .kanji-card.clickable:active {
+        transform: scale(0.985);
+      }
+
+      /* Kartu saat auto aktif */
+      .kanji-card.auto-active {
+        border-color: rgba(199, 62, 58, 0.35);
+        animation: cardPulse 2.5s ease-in-out infinite;
+      }
+      .kanji-card.auto-active::after {
+        border-color: rgba(199, 62, 58, 0.15);
+      }
+
+      @keyframes cardPulse {
+        0%,
+        100% {
+          box-shadow:
+            0 0 100px rgba(199, 62, 58, 0.1),
+            inset 0 1px 0 rgba(255, 255, 255, 0.03),
+            inset 0 0 80px rgba(0, 0, 0, 0.35);
+        }
+        50% {
+          box-shadow:
+            0 0 120px rgba(199, 62, 58, 0.18),
+            inset 0 1px 0 rgba(255, 255, 255, 0.03),
+            inset 0 0 80px rgba(0, 0, 0, 0.35);
+        }
+      }
+
+      /* Indikator tap saat pause */
+      .tap-hint {
+        position: absolute;
+        bottom: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 0.55rem;
+        color: var(--gold-dim);
+        letter-spacing: 0.15em;
+        opacity: 0;
+        transition: opacity 0.4s ease;
+        pointer-events: none;
+        z-index: 2;
+        white-space: nowrap;
+      }
+      .kanji-card.clickable .tap-hint {
+        opacity: 1;
+      }
+
+      /* === Teks Kanji === */
+      .kanji-text {
+        font-family: 'Noto Serif JP', serif;
+        font-weight: 900;
+        font-size: clamp(5rem, 22vw, 8.5rem);
+        color: var(--fg);
+        line-height: 1;
+        z-index: 1;
+        white-space: nowrap;
+        text-shadow: 0 0 50px rgba(199, 62, 58, 0.12);
+        will-change: opacity, transform, filter;
+      }
+      .kanji-text.small {
+        font-size: clamp(2.6rem, 11vw, 4.2rem);
+      }
+      .kanji-text.medium {
+        font-size: clamp(3.5rem, 15vw, 5.5rem);
+      }
+      .kanji-text.initial-state {
+        font-family: 'Noto Sans JP', sans-serif;
+        font-weight: 300;
+        font-size: clamp(0.8rem, 3.5vw, 1rem);
+        color: var(--muted);
+        letter-spacing: 0.15em;
+        text-shadow: none;
+      }
+      .kanji-text.entering {
+        animation: kanjiEnter 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+      .kanji-text.leaving {
+        animation: kanjiLeave 0.22s ease-in forwards;
+      }
+      .kanji-text.idle {
+        animation: kanjiBreathe 3.5s ease-in-out infinite;
+      }
+
+      @keyframes kanjiEnter {
+        0% {
+          opacity: 0;
+          transform: scale(0.82) translateY(12px);
+          filter: blur(6px);
+        }
+        100% {
+          opacity: 1;
+          transform: scale(1) translateY(0);
+          filter: blur(0);
+        }
+      }
+      @keyframes kanjiLeave {
+        0% {
+          opacity: 1;
+          transform: scale(1);
+          filter: blur(0);
+        }
+        100% {
+          opacity: 0;
+          transform: scale(1.06) translateY(-12px);
+          filter: blur(6px);
+        }
+      }
+      @keyframes kanjiBreathe {
+        0%,
+        100% {
+          text-shadow: 0 0 50px rgba(199, 62, 58, 0.12);
+        }
+        50% {
+          text-shadow:
+            0 0 70px rgba(199, 62, 58, 0.22),
+            0 0 120px rgba(199, 62, 58, 0.06);
+        }
+      }
+
+      /* Percikan Tinta */
+      .ink-splash {
+        position: absolute;
+        width: 180px;
+        height: 180px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(199, 62, 58, 0.18) 0%, transparent 70%);
+        animation: inkSplash 0.7s ease-out forwards;
+        pointer-events: none;
+        z-index: 0;
+      }
+      @keyframes inkSplash {
+        0% {
+          transform: scale(0);
+          opacity: 1;
+        }
+        100% {
+          transform: scale(2.8);
+          opacity: 0;
+        }
+      }
+
+      /* === Panel Reveal (Hiragana + Arti) === */
+      .reveal-panel {
+        width: var(--card-size);
+        max-height: 0;
+        overflow: hidden;
+        opacity: 0;
+        transition:
+          max-height 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+          opacity 0.35s ease,
+          margin 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+          padding 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+        margin: 0;
+        background: rgba(18, 16, 13, 0.55);
+        border: 1px solid transparent;
+        border-radius: 10px;
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+      }
+      .reveal-panel.open {
+        max-height: 160px;
+        opacity: 1;
+        margin: 0.2rem 0;
+        padding: 1rem 1.4rem;
+        border-color: var(--gold-dim);
+      }
+      .reveal-hiragana {
+        font-family: 'Noto Sans JP', sans-serif;
+        font-weight: 600;
+        font-size: 1.5rem;
+        color: var(--gold);
+        letter-spacing: 0.12em;
+        margin-bottom: 0.5rem;
+      }
+      .reveal-separator {
+        height: 1px;
+        margin-bottom: 0.5rem;
+        background: linear-gradient(90deg, var(--gold-dim), transparent 80%);
+      }
+      .reveal-arti {
+        font-size: 0.9rem;
+        color: var(--muted);
+        font-weight: 300;
+        letter-spacing: 0.04em;
+        line-height: 1.5;
+      }
+
+      /* === Tombol Detail === */
+      .detail-btn {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.45rem 1rem;
+        border: none;
+        border-radius: 20px;
+        background: transparent;
+        color: var(--gold-dim);
+        font-family: 'Noto Sans JP', sans-serif;
+        font-size: 0.72rem;
+        letter-spacing: 0.08em;
+        cursor: pointer;
+        transition: all 0.25s ease;
+        outline: none;
+        touch-action: manipulation;
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(4px);
+      }
+      .detail-btn.visible {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translateY(0);
+      }
+      .detail-btn:hover {
+        color: var(--gold);
+      }
+      .detail-btn:focus-visible {
+        outline: 2px solid var(--gold);
+        outline-offset: 2px;
+      }
+      .detail-btn i {
+        font-size: 0.6rem;
+        transition: transform 0.3s ease;
+      }
+      .detail-btn.open i {
+        transform: rotate(180deg);
+      }
+
+      /* === Hitungan Mundur === */
+      .countdown-area {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 72px;
+        opacity: 0;
+        transform: translateY(10px);
+        transition:
+          opacity 0.4s ease,
+          transform 0.4s ease;
+        pointer-events: none;
+      }
+      .countdown-area.visible {
+        opacity: 1;
+        transform: translateY(0);
+      }
+      .countdown-ring {
+        position: relative;
+        width: 58px;
+        height: 58px;
+      }
+      .countdown-ring svg {
+        transform: rotate(-90deg);
+        width: 58px;
+        height: 58px;
+      }
+      .ring-bg {
+        fill: none;
+        stroke: rgba(255, 255, 255, 0.05);
+        stroke-width: 3;
+      }
+      .ring-progress {
+        fill: none;
+        stroke: var(--accent);
+        stroke-width: 3;
+        stroke-linecap: round;
+        filter: drop-shadow(0 0 5px var(--accent-glow));
+        transition: stroke-dashoffset 0.08s linear;
+      }
+      .countdown-number {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: 'Noto Serif JP', serif;
+        font-weight: 700;
+        font-size: 1.1rem;
+        color: var(--accent);
+      }
+
+      /* === Footer === */
+      .footer {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        padding: 1.2rem 1.4rem;
+        padding-bottom: max(1.2rem, env(safe-area-inset-bottom));
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        z-index: 10;
+      }
+      .btn {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        padding: 0.75rem 1.3rem;
+        min-height: 44px;
+        border: 1px solid var(--border);
+        border-radius: 50px;
+        background: rgba(18, 16, 13, 0.55);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        color: var(--fg);
+        font-family: 'Noto Sans JP', sans-serif;
+        font-size: 0.82rem;
+        font-weight: 400;
+        cursor: pointer;
+        transition: all 0.25s ease;
+        outline: none;
+        letter-spacing: 0.05em;
+        user-select: none;
+        touch-action: manipulation;
+      }
+      .btn:hover:not(:disabled) {
+        border-color: var(--accent);
+        background: rgba(199, 62, 58, 0.1);
+        box-shadow: 0 0 24px rgba(199, 62, 58, 0.12);
+      }
+      .btn:active:not(:disabled) {
+        transform: scale(0.96);
+      }
+      .btn:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+      .btn.active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+        box-shadow: 0 0 35px var(--accent-glow);
+      }
+      .btn.active:hover {
+        background: #b03530;
+        border-color: #b03530;
+      }
+      .btn:disabled {
+        opacity: 0.25;
+        cursor: not-allowed;
+      }
+      .btn i {
+        font-size: 0.78rem;
+        width: 14px;
+        text-align: center;
+      }
+
+      /* === Layar Selesai === */
+      .completion {
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        gap: 1rem;
+        text-align: center;
+      }
+      .completion.visible {
+        display: flex;
+        animation: completionIn 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      @keyframes completionIn {
+        from {
+          opacity: 0;
+          transform: translateY(20px) scale(0.95);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+      .completion-icon {
+        font-size: 2.6rem;
+        color: var(--gold);
+        margin-bottom: 0.2rem;
+        animation: completionSpin 1s ease-out;
+      }
+      @keyframes completionSpin {
+        from {
+          transform: rotate(-20deg) scale(0.5);
+          opacity: 0;
+        }
+        to {
+          transform: rotate(0) scale(1);
+          opacity: 1;
+        }
+      }
+      .completion h2 {
+        font-family: 'Noto Serif JP', serif;
+        font-weight: 900;
+        font-size: clamp(2rem, 8vw, 2.8rem);
+        background: linear-gradient(135deg, var(--gold), #e8c97a);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+      }
+      .completion p {
+        color: var(--muted);
+        font-size: 0.9rem;
+        font-weight: 300;
+        letter-spacing: 0.06em;
+      }
+      .completion .stat-value {
+        font-family: 'Noto Serif JP', serif;
+        font-weight: 900;
+        font-size: 1.6rem;
+        color: var(--fg);
+      }
+      .completion .stat-label {
+        font-size: 0.7rem;
+        color: var(--muted);
+        letter-spacing: 0.1em;
+        margin-top: 0.15rem;
+      }
+      .btn-restart {
+        margin-top: 0.6rem;
+        padding: 0.75rem 2rem;
+        min-height: 44px;
+        border: 1px solid var(--gold);
+        border-radius: 50px;
+        background: rgba(212, 168, 83, 0.08);
+        color: var(--gold);
+        font-family: 'Noto Sans JP', sans-serif;
+        font-size: 0.85rem;
+        cursor: pointer;
+        transition: all 0.25s ease;
+        outline: none;
+        letter-spacing: 0.06em;
+        touch-action: manipulation;
+      }
+      .btn-restart:hover {
+        background: rgba(212, 168, 83, 0.18);
+        box-shadow: 0 0 24px rgba(212, 168, 83, 0.15);
+      }
+      .btn-restart:focus-visible {
+        outline: 2px solid var(--gold);
+        outline-offset: 3px;
+      }
+
+      /* === Toast === */
+      .toast {
+        position: fixed;
+        top: 3.8rem;
+        left: 50%;
+        transform: translateX(-50%) translateY(-16px);
+        padding: 0.5rem 1.2rem;
+        background: rgba(18, 16, 13, 0.9);
+        border: 1px solid var(--border);
+        border-radius: 50px;
+        backdrop-filter: blur(12px);
+        color: var(--muted);
+        font-size: 0.72rem;
+        letter-spacing: 0.04em;
+        opacity: 0;
+        z-index: 20;
+        pointer-events: none;
+        transition:
+          opacity 0.3s ease,
+          transform 0.3s ease;
+        white-space: nowrap;
+      }
+      .toast.show {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+
+      /* === Responsif === */
+      @media (max-width: 480px) {
+        .header {
+          padding: 0.8rem 1rem;
+        }
+        .title {
+          font-size: 0.65rem;
+          letter-spacing: 0.12em;
+        }
+        .btn-settings {
+          padding: 0.3rem 0.55rem;
+          font-size: 0.65rem;
+        }
+        .btn {
+          padding: 0.65rem 1rem;
+          font-size: 0.78rem;
+          gap: 0.45rem;
+        }
+        .footer {
+          padding: 1rem;
+          padding-bottom: max(1rem, env(safe-area-inset-bottom));
+        }
+        .reveal-hiragana {
+          font-size: 1.25rem;
+        }
+        .reveal-arti {
+          font-size: 0.82rem;
+        }
+        .reveal-panel.open {
+          padding: 0.8rem 1.1rem;
+        }
+        .deco-line span {
+          width: 24px;
+        }
+      }
+      @media (max-width: 360px) {
+        .title {
+          display: none;
+        }
+        .btn {
+          padding: 0.6rem 0.8rem;
+          font-size: 0.75rem;
+        }
+      }
+      @media (min-height: 800px) {
+        .slide-area {
+          gap: 1.3rem;
+        }
+      }
+
+      /* === Reduced Motion === */
+      @media (prefers-reduced-motion: reduce) {
+        .kanji-text.entering,
+        .kanji-text.leaving,
+        .kanji-text.idle,
+        .ink-splash,
+        .kanji-card.auto-active,
+        .completion-icon,
+        .completion.visible {
+          animation: none !important;
+        }
+        .ring-progress,
+        .progress-bar,
+        .reveal-panel,
+        .countdown-area,
+        .detail-btn,
+        .settings-dropdown {
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bg-layer bg-gradient"></div>
+    <div class="bg-layer bg-vignette"></div>
+    <canvas id="particles" aria-hidden="true"></canvas>
+
+    <div class="progress-bar-container" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressContainer">
+      <div class="progress-bar" id="progressBar" style="width: 0%"></div>
+    </div>
+
+    <header class="header">
+      <span class="title">漢字スライドショー</span>
+      <div class="header-center">
+        <div style="position: relative">
+          <button class="btn-settings" id="btnSettings" aria-label="表示時間の設定" aria-expanded="false">
+            <i class="fas fa-clock"></i>
+            <span class="dur-val" id="durDisplay">5秒</span>
+            <i class="fas fa-chevron-down" style="font-size: 0.5rem"></i>
+          </button>
+          <div class="settings-dropdown" id="settingsDropdown" role="listbox" aria-label="表示時間を選択">
+            <div class="settings-dropdown-label">表示時間</div>
+            <div class="duration-chips">
+              <button class="duration-chip" data-seconds="3" role="option">3秒</button>
+              <button class="duration-chip active" data-seconds="5" role="option">5秒</button>
+              <button class="duration-chip" data-seconds="8" role="option">8秒</button>
+              <button class="duration-chip" data-seconds="10" role="option">10秒</button>
+              <button class="duration-chip" data-seconds="15" role="option">15秒</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <span class="progress-info">
+        <span class="num" id="shownCount">0</span>
+        <span>/</span>
+        <span class="num" id="totalCount">0</span>
+      </span>
+    </header>
+
+    <main class="container">
+      <div class="slide-area" id="slideArea">
+        <div class="deco-line"><span></span><i class="fas fa-diamond"></i><span></span></div>
+
+        <div class="kanji-card" id="kanjiCard" role="button" tabindex="0" aria-label="漢字カード">
+          <span class="kanji-text initial-state" id="kanjiText">準備中...</span>
+          <span class="tap-hint">TAP untuk detail</span>
+        </div>
+
+        <div class="reveal-panel" id="revealPanel" aria-live="polite">
+          <div class="reveal-hiragana" id="revealHiragana"></div>
+          <div class="reveal-separator"></div>
+          <div class="reveal-arti" id="revealArti"></div>
+        </div>
+
+        <button class="detail-btn" id="detailBtn" aria-expanded="false" aria-controls="revealPanel">
+          <i class="fas fa-chevron-down"></i>
+          <span id="detailLabel">Klik untuk lihat details</span>
+        </button>
+
+        <div class="deco-line"><span></span><i class="fas fa-diamond"></i><span></span></div>
+
+        <div class="countdown-area" id="countdownArea" aria-live="polite">
+          <div class="countdown-ring">
+            <svg viewBox="0 0 58 58">
+              <circle class="ring-bg" cx="29" cy="29" r="24"></circle>
+              <circle class="ring-progress" id="ringProgress" cx="29" cy="29" r="24" stroke-dasharray="150.796" stroke-dashoffset="0"></circle>
+            </svg>
+            <div class="countdown-number" id="countdownNumber">5</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="completion" id="completion" role="status">
+        <div class="completion-icon"><i class="fas fa-trophy"></i></div>
+        <h2>全て完了</h2>
+        <p>すべての漢字を表示しました</p>
+        <div>
+          <div class="stat-value" id="finalCount">0</div>
+          <div class="stat-label">漢字数</div>
+        </div>
+        <button class="btn-restart" id="btnRestart">もう一度始める</button>
+      </div>
+    </main>
+
+    <div class="toast" id="toast"></div>
+
+    <footer class="footer" id="footer">
+      <button class="btn" id="btnManual" aria-label="ランダム表示"><i class="fas fa-shuffle"></i>RANDOM</button>
+      <button class="btn" id="btnAuto" aria-label="自動スライド">
+        <i class="fas fa-play" id="autoIcon"></i>
+        <span id="autoLabel">AUTO</span>
+      </button>
+    </footer>
+
+    <script>
+      /* =============================================
+           Data Kanji dengan Hiragana dan Arti
+        ============================================= */
+      const rawKanji = [
+        '色',
+        '赤い',
+        '青い',
+        '黒い',
+        '白い',
+        '黄色い',
+        '紫',
+        '茶色',
+        '緑',
+        '近い',
+        '早い',
+        '良い',
+        '悪い',
+        '遅い',
+        '遠い',
+        '新しい',
+        '広い',
+        '古い',
+        '大きい',
+        '小さい',
+        '高い',
+        '低い',
+        '安い',
+        '強い',
+        '忙しい',
+        '同じ',
+        '暑い',
+        '寒い',
+        '熱い',
+        '冷たい',
+        '暖かい',
+        '涼しい',
+        '明るい',
+        '多い',
+        '少ない',
+        '遠い',
+        '楽しい',
+        '甘い',
+        '辛い',
+        '悪い',
+        '痛い',
+        '眠い',
+        '長い',
+        '短い',
+        '暗い',
+        '危ない',
+        '面白い',
+        '難しい',
+        '易しい',
+        '珍しい',
+        '美しい',
+        '細かい',
+        '太い',
+        '細い',
+        '鈍い',
+        '鋭い',
+        '柔らかい',
+        '硬い',
+        '軽い',
+        '重い',
+        '正しい',
+        '間違い',
+        '正直',
+        '簡単',
+        '複雑',
+        '便利',
+        '不便',
+        '面倒',
+        '普通',
+        '自由',
+        '好き',
+        '元気',
+        '便利',
+        '不便',
+        '静か',
+        '有名',
+        '苦手',
+        '満足',
+        '特別',
+        '大切',
+        '大変',
+        '上手',
+        '親切',
+        '幸せ',
+        '必要',
+        '無料',
+        '心配',
+        '真面目',
+        '危険',
+        '安全',
+      ];
+      const allKanji = [...new Set(rawKanji)];
+
+      const kanjiDataMap = {
+        色: { h: 'いろ', a: 'warna' },
+        赤い: { h: 'あかい', a: 'merah' },
+        青い: { h: 'あおい', a: 'biru' },
+        黒い: { h: 'くろい', a: 'hitam' },
+        白い: { h: 'しろい', a: 'putih' },
+        黄色い: { h: 'きいろい', a: 'kuning' },
+        紫: { h: 'むらさき', a: 'ungu' },
+        茶色: { h: 'ちゃいろ', a: 'cokelat' },
+        緑: { h: 'みどり', a: 'hijau' },
+        近い: { h: 'ちかい', a: 'dekat' },
+        早い: { h: 'はやい', a: 'cepat / pagi' },
+        良い: { h: 'よい', a: 'bagus' },
+        悪い: { h: 'わるい', a: 'buruk / jelek' },
+        遅い: { h: 'おそい', a: 'lambat' },
+        遠い: { h: 'とおい', a: 'jauh' },
+        新しい: { h: 'あたらしい', a: 'baru' },
+        広い: { h: 'ひろい', a: 'luas' },
+        古い: { h: 'ふるい', a: 'lama / tua' },
+        大きい: { h: 'おおきい', a: 'besar' },
+        小さい: { h: 'ちいさい', a: 'kecil' },
+        高い: { h: 'たかい', a: 'tinggi / mahal' },
+        低い: { h: 'ひくい', a: 'rendah' },
+        安い: { h: 'やすい', a: 'murah' },
+        強い: { h: 'つよい', a: 'kuat' },
+        忙しい: { h: 'いそがしい', a: 'sibuk' },
+        同じ: { h: 'おなじ', a: 'sama' },
+        暑い: { h: 'あつい', a: 'panas (udara)' },
+        寒い: { h: 'さむい', a: 'dingin (udara)' },
+        熱い: { h: 'あつい', a: 'panas (sentuhan)' },
+        冷たい: { h: 'つめたい', a: 'dingin (sentuhan)' },
+        暖かい: { h: 'あたたかい', a: 'hangat' },
+        涼しい: { h: 'すずしい', a: 'sejuk' },
+        明るい: { h: 'あかるい', a: 'terang / ceria' },
+        多い: { h: 'おおい', a: 'banyak' },
+        少ない: { h: 'すくない', a: 'sedikit' },
+        楽しい: { h: 'たのしい', a: 'menyenangkan' },
+        甘い: { h: 'あまい', a: 'manis' },
+        辛い: { h: 'からい', a: 'pedas' },
+        痛い: { h: 'いたい', a: 'sakit' },
+        眠い: { h: 'ねむい', a: 'mengantuk' },
+        長い: { h: 'ながい', a: 'panjang' },
+        短い: { h: 'みじかい', a: 'pendek' },
+        暗い: { h: 'くらい', a: 'gelap' },
+        危ない: { h: 'あぶない', a: 'berbahaya' },
+        面白い: { h: 'おもしろい', a: 'menarik / lucu' },
+        難しい: { h: 'むずかしい', a: 'sulit' },
+        易しい: { h: 'やさしい', a: 'mudah' },
+        珍しい: { h: 'めずらしい', a: 'langka' },
+        美しい: { h: 'うつくしい', a: 'indah' },
+        細かい: { h: 'こまかい', a: 'halus / detail' },
+        太い: { h: 'ふとい', a: 'tebal / besar' },
+        細い: { h: 'ほそい', a: 'tipis / kurus' },
+        鈍い: { h: 'のろい', a: 'tumpul / lambat' },
+        鋭い: { h: 'するどい', a: 'tajam' },
+        柔らかい: { h: 'やわらかい', a: 'lembut' },
+        硬い: { h: 'かたい', a: 'keras' },
+        軽い: { h: 'かるい', a: 'ringan' },
+        重い: { h: 'おもい', a: 'berat' },
+        正しい: { h: 'ただしい', a: 'benar' },
+        間違い: { h: 'まちがい', a: 'kesalahan' },
+        正直: { h: 'しょうじき', a: 'jujur' },
+        簡単: { h: 'かんたん', a: 'sederhana' },
+        複雑: { h: 'ふくざつ', a: 'rumit' },
+        便利: { h: 'べんり', a: 'praktis' },
+        不便: { h: 'ふべん', a: 'tidak praktis' },
+        面倒: { h: 'めんどう', a: 'merepotkan' },
+        普通: { h: 'ふつう', a: 'biasa' },
+        自由: { h: 'じゆう', a: 'bebas' },
+        好き: { h: 'すき', a: 'suka' },
+        元気: { h: 'げんき', a: 'sehat / bersemangat' },
+        静か: { h: 'しずか', a: 'tenang' },
+        有名: { h: 'ゆうめい', a: 'terkenal' },
+        苦手: { h: 'にがて', a: 'tidak pandai' },
+        満足: { h: 'まんぞく', a: 'puas' },
+        特別: { h: 'とくべつ', a: 'khusus' },
+        大切: { h: 'たいせつ', a: 'penting' },
+        大変: { h: 'たいへん', a: 'sangat / sulit' },
+        上手: { h: 'じょうず', a: 'pintar / mahir' },
+        親切: { h: 'しんせつ', a: 'baik hati' },
+        幸せ: { h: 'しあわせ', a: 'bahagia' },
+        必要: { h: 'ひつよう', a: 'perlu' },
+        無料: { h: 'むりょう', a: 'gratis' },
+        心配: { h: 'しんぱい', a: 'khawatir' },
+        真面目: { h: 'まじめ', a: 'serius' },
+        危険: { h: 'きけん', a: 'berbahaya' },
+        安全: { h: 'あんぜん', a: 'aman' },
+      };
+
+      /* =============================================
+           Konstanta & State
+        ============================================= */
+      const CIRCUMFERENCE = 2 * Math.PI * 24; // ≈150.796
+      const T_LEAVE = 220;
+      const T_ENTER = 500;
+      const T_GAP = 750;
+
+      let remaining = [];
+      let shown = [];
+      let isAutoMode = false;
+      let isTransitioning = false;
+      let isRevealed = false;
+      let currentKanji = null;
+      let countdownSeconds = 5;
+      let countdownInterval = null;
+
+      /* =============================================
+           Referensi DOM
+        ============================================= */
+      const kanjiText = document.getElementById('kanjiText');
+      const kanjiCard = document.getElementById('kanjiCard');
+      const slideArea = document.getElementById('slideArea');
+      const completion = document.getElementById('completion');
+      const revealPanel = document.getElementById('revealPanel');
+      const revealHiragana = document.getElementById('revealHiragana');
+      const revealArti = document.getElementById('revealArti');
+      const detailBtn = document.getElementById('detailBtn');
+      const detailLabel = document.getElementById('detailLabel');
+      const countdownArea = document.getElementById('countdownArea');
+      const ringProgress = document.getElementById('ringProgress');
+      const countdownNumber = document.getElementById('countdownNumber');
+      const progressBar = document.getElementById('progressBar');
+      const progressContainer = document.getElementById('progressContainer');
+      const shownCountEl = document.getElementById('shownCount');
+      const totalCountEl = document.getElementById('totalCount');
+      const btnManual = document.getElementById('btnManual');
+      const btnAuto = document.getElementById('btnAuto');
+      const autoIcon = document.getElementById('autoIcon');
+      const autoLabel = document.getElementById('autoLabel');
+      const btnRestart = document.getElementById('btnRestart');
+      const footer = document.getElementById('footer');
+      const toast = document.getElementById('toast');
+      const finalCountEl = document.getElementById('finalCount');
+      const btnSettings = document.getElementById('btnSettings');
+      const settingsDropdown = document.getElementById('settingsDropdown');
+      const durDisplay = document.getElementById('durDisplay');
+
+      /* =============================================
+           Inisialisasi
+        ============================================= */
+      function init() {
+        remaining = [...allKanji];
+        shown = [];
+        isAutoMode = false;
+        isTransitioning = false;
+        isRevealed = false;
+        currentKanji = null;
+        clearInterval(countdownInterval);
+
+        totalCountEl.textContent = allKanji.length;
+        shownCountEl.textContent = '0';
+        progressBar.style.width = '0%';
+        progressContainer.setAttribute('aria-valuenow', '0');
+
+        kanjiText.className = 'kanji-text initial-state';
+        kanjiText.textContent = '準備中...';
+
+        kanjiCard.classList.remove('auto-active', 'clickable');
+        closeReveal();
+        countdownArea.classList.remove('visible');
+
+        btnAuto.classList.remove('active');
+        autoIcon.className = 'fas fa-play';
+        autoLabel.textContent = '自動';
+        btnManual.disabled = false;
+        btnAuto.disabled = false;
+
+        slideArea.style.display = 'flex';
+        completion.classList.remove('visible');
+        footer.style.display = 'flex';
+
+        updateRing(1);
+        closeSettings();
+      }
+
+      /* =============================================
+           Logika Kanji
+        ============================================= */
+      function getRandomKanji() {
+        if (remaining.length === 0) return null;
+        const idx = Math.floor(Math.random() * remaining.length);
+        const kanji = remaining.splice(idx, 1)[0];
+        shown.push(kanji);
+        return kanji;
+      }
+
+      function getSizeClass(text) {
+        if (text.length <= 2) return '';
+        if (text.length <= 3) return 'medium';
+        return 'small';
+      }
+
+      /* =============================================
+           Tampilkan Kanji
+        ============================================= */
+      function showKanji(kanji) {
+        if (isTransitioning) return;
+        isTransitioning = true;
+        closeReveal();
+
+        const sizeClass = getSizeClass(kanji);
+
+        kanjiText.classList.remove('idle', 'entering', 'small', 'medium');
+        kanjiText.classList.add('leaving');
+
+        setTimeout(() => {
+          kanjiText.classList.remove('leaving', 'initial-state');
+          if (sizeClass) kanjiText.classList.add(sizeClass);
+
+          kanjiText.textContent = kanji;
+          kanjiText.classList.add('entering');
+          currentKanji = kanji;
+
+          // Siapkan data reveal
+          const data = kanjiDataMap[kanji];
+          if (data) {
+            revealHiragana.textContent = data.h;
+            revealArti.textContent = data.a;
+          }
+
+          createInkSplash();
+
+          // Perbarui progress
+          shownCountEl.textContent = shown.length;
+          const pct = (shown.length / allKanji.length) * 100;
+          progressBar.style.width = pct + '%';
+          progressContainer.setAttribute('aria-valuenow', Math.round(pct));
+
+          setTimeout(() => {
+            kanjiText.classList.remove('entering');
+            kanjiText.classList.add('idle');
+            isTransitioning = false;
+            updateCardInteractivity();
+          }, T_ENTER);
+        }, T_LEAVE);
+      }
+
+      function updateCardInteractivity() {
+        // Kartu bisa diklik hanya saat tidak auto dan ada kanji yang ditampilkan
+        if (!isAutoMode && currentKanji) {
+          kanjiCard.classList.add('clickable');
+          detailBtn.classList.add('visible');
+        } else {
+          kanjiCard.classList.remove('clickable');
+          detailBtn.classList.remove('visible');
+          if (isAutoMode) closeReveal();
+        }
+      }
+
+      /* =============================================
+           Percikan Tinta
+        ============================================= */
+      function createInkSplash() {
+        const splash = document.createElement('div');
+        splash.className = 'ink-splash';
+        kanjiCard.appendChild(splash);
+        splash.addEventListener('animationend', () => splash.remove());
+      }
+
+      /* =============================================
+           Panel Reveal (Hiragana + Arti)
+        ============================================= */
+      function openReveal() {
+        if (!currentKanji || isAutoMode) return;
+        isRevealed = true;
+        revealPanel.classList.add('open');
+        detailBtn.classList.add('open');
+        detailLabel.textContent = 'Tutup';
+        detailBtn.setAttribute('aria-expanded', 'true');
+      }
+
+      function closeReveal() {
+        isRevealed = false;
+        revealPanel.classList.remove('open');
+        detailBtn.classList.remove('open');
+        detailLabel.textContent = 'Lihat Detail';
+        detailBtn.setAttribute('aria-expanded', 'false');
+      }
+
+      function toggleReveal() {
+        if (isRevealed) closeReveal();
+        else openReveal();
+      }
+
+      /* =============================================
+           Hitungan Mundur
+        ============================================= */
+      function updateRing(fraction) {
+        const offset = CIRCUMFERENCE * (1 - Math.max(0, Math.min(1, fraction)));
+        ringProgress.style.strokeDashoffset = offset;
+      }
+
+      function startCountdown() {
+        const startTime = performance.now();
+        const totalMs = countdownSeconds * 1000;
+
+        updateRing(1);
+        countdownNumber.textContent = countdownSeconds;
+        countdownArea.classList.add('visible');
+
+        clearInterval(countdownInterval);
+        countdownInterval = setInterval(() => {
+          const elapsed = performance.now() - startTime;
+          const leftMs = totalMs - elapsed;
+
+          if (leftMs <= 0) {
+            clearInterval(countdownInterval);
+            advanceAuto();
+            return;
+          }
+
+          const fraction = leftMs / totalMs;
+          updateRing(fraction);
+          countdownNumber.textContent = Math.ceil(leftMs / 1000);
+        }, 50);
+      }
+
+      function stopCountdown() {
+        clearInterval(countdownInterval);
+        countdownArea.classList.remove('visible');
+      }
+
+      /* =============================================
+           Mode Otomatis
+        ============================================= */
+      function advanceAuto() {
+        const kanji = getRandomKanji();
+        if (!kanji) {
+          showCompletion();
+          return;
+        }
+        showKanji(kanji);
+        setTimeout(() => {
+          if (isAutoMode) startCountdown();
+        }, T_GAP);
+      }
+
+      function startAuto() {
+        isAutoMode = true;
+        kanjiCard.classList.add('auto-active');
+        kanjiCard.classList.remove('clickable');
+        detailBtn.classList.remove('visible');
+        closeReveal();
+        btnAuto.classList.add('active');
+        autoIcon.className = 'fas fa-pause';
+        autoLabel.textContent = 'PAUSE';
+
+        if (shown.length === 0) {
+          const kanji = getRandomKanji();
+          if (!kanji) {
+            showCompletion();
+            return;
+          }
+          showKanji(kanji);
+          setTimeout(() => {
+            if (isAutoMode) startCountdown();
+          }, T_GAP);
+        } else {
+          startCountdown();
+        }
+      }
+
+      function stopAuto() {
+        isAutoMode = false;
+        kanjiCard.classList.remove('auto-active');
+        btnAuto.classList.remove('active');
+        autoIcon.className = 'fas fa-play';
+        autoLabel.textContent = 'AUTO';
+        stopCountdown();
+        updateCardInteractivity();
+      }
+
+      /* =============================================
+           Pengaturan Durasi
+        ============================================= */
+      function openSettings() {
+        settingsDropdown.classList.add('open');
+        btnSettings.setAttribute('aria-expanded', 'true');
+      }
+      function closeSettings() {
+        settingsDropdown.classList.remove('open');
+        btnSettings.setAttribute('aria-expanded', 'false');
+      }
+      function toggleSettings() {
+        if (settingsDropdown.classList.contains('open')) closeSettings();
+        else openSettings();
+      }
+
+      function setDuration(seconds) {
+        countdownSeconds = seconds;
+        durDisplay.textContent = seconds + '秒';
+        document.querySelectorAll('.duration-chip').forEach((chip) => {
+          chip.classList.toggle('active', parseInt(chip.dataset.seconds) === seconds);
+        });
+        // Jika auto sedang berjalan, reset countdown dengan durasi baru
+        if (isAutoMode) {
+          stopCountdown();
+          startCountdown();
+        }
+        closeSettings();
+        showToast('表示時間: ' + seconds + '秒');
+      }
+
+      /* =============================================
+           Layar Selesai
+        ============================================= */
+      function showCompletion() {
+        stopAuto();
+        slideArea.style.display = 'none';
+        footer.style.display = 'none';
+        finalCountEl.textContent = allKanji.length;
+        completion.classList.add('visible');
+        progressBar.style.width = '100%';
+        progressContainer.setAttribute('aria-valuenow', '100');
+      }
+
+      /* =============================================
+           Toast
+        ============================================= */
+      let toastTimeout = null;
+      function showToast(msg) {
+        clearTimeout(toastTimeout);
+        toast.textContent = msg;
+        toast.classList.add('show');
+        toastTimeout = setTimeout(() => toast.classList.remove('show'), 1800);
+      }
+
+      /* =============================================
+           Event Listener
+        ============================================= */
+      // Tombol Random
+      btnManual.addEventListener('click', () => {
+        if (remaining.length === 0) {
+          showCompletion();
+          return;
+        }
+        if (isTransitioning) return;
+        if (isAutoMode) stopCountdown();
+        const kanji = getRandomKanji();
+        if (!kanji) {
+          showCompletion();
+          return;
+        }
+        showKanji(kanji);
+        if (isAutoMode) {
+          setTimeout(() => {
+            if (isAutoMode) startCountdown();
+          }, T_GAP);
+        }
+      });
+
+      // Tombol Auto
+      btnAuto.addEventListener('click', () => {
+        if (isAutoMode) {
+          stopAuto();
+          showToast('自動モードを停止');
+        } else {
+          if (remaining.length === 0) {
+            showCompletion();
+            return;
+          }
+          startAuto();
+          showToast('自動モードを開始');
+        }
+      });
+
+      // Klik kartu untuk reveal
+      kanjiCard.addEventListener('click', () => {
+        if (!isAutoMode && currentKanji) toggleReveal();
+      });
+      kanjiCard.addEventListener('keydown', (e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && !isAutoMode && currentKanji) {
+          e.preventDefault();
+          toggleReveal();
+        }
+      });
+
+      // Tombol detail
+      detailBtn.addEventListener('click', () => {
+        if (!isAutoMode && currentKanji) toggleReveal();
+      });
+
+      // Restart
+      btnRestart.addEventListener('click', () => {
+        init();
+        showToast('リセットしました');
+      });
+
+      // Pengaturan durasi
+      btnSettings.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleSettings();
+      });
+      document.querySelectorAll('.duration-chip').forEach((chip) => {
+        chip.addEventListener('click', (e) => {
+          e.stopPropagation();
+          setDuration(parseInt(chip.dataset.seconds));
+        });
+      });
+
+      // Tutup dropdown saat klik di luar
+      document.addEventListener('click', (e) => {
+        if (!btnSettings.contains(e.target) && !settingsDropdown.contains(e.target)) {
+          closeSettings();
+        }
+      });
+
+      // Keyboard shortcut
+      document.addEventListener('keydown', (e) => {
+        // Jangan tangkap jika sedang fokus di elemen interaktif selain body
+        const tag = document.activeElement.tagName;
+        if (tag === 'BUTTON' && document.activeElement !== kanjiCard) return;
+
+        if (e.key === ' ') {
+          e.preventDefault();
+          btnAuto.click();
+        } else if (e.key === 'ArrowRight' || e.key === 'Enter') {
+          if (document.activeElement === kanjiCard) return;
+          e.preventDefault();
+          btnManual.click();
+        } else if (e.key === 'ArrowDown' || e.key === 'd' || e.key === 'D') {
+          if (!isAutoMode && currentKanji) {
+            e.preventDefault();
+            toggleReveal();
+          }
+        }
+      });
+
+      /* =============================================
+           Partikel Latar
+        ============================================= */
+      const canvas = document.getElementById('particles');
+      const ctx = canvas.getContext('2d');
+      let particles = [];
+
+      function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+
+      function createParticles() {
+        particles = [];
+        const count = Math.min(35, Math.floor((canvas.width * canvas.height) / 35000));
+        for (let i = 0; i < count; i++) {
+          particles.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            size: Math.random() * 1.6 + 0.4,
+            speedX: (Math.random() - 0.5) * 0.2,
+            speedY: -Math.random() * 0.3 - 0.06,
+            opacity: Math.random() * 0.22 + 0.04,
+            isGold: Math.random() > 0.55,
+            pulseSpeed: Math.random() * 0.002 + 0.001,
+            pulseOffset: Math.random() * Math.PI * 2,
+          });
+        }
+      }
+
+      function animateParticles(timestamp) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (const p of particles) {
+          p.x += p.speedX;
+          p.y += p.speedY;
+          if (p.y < -15) {
+            p.y = canvas.height + 15;
+            p.x = Math.random() * canvas.width;
+          }
+          if (p.x < -15) p.x = canvas.width + 15;
+          if (p.x > canvas.width + 15) p.x = -15;
+
+          const pulse = Math.sin(timestamp * p.pulseSpeed + p.pulseOffset) * 0.5 + 0.5;
+          const alpha = p.opacity * (0.6 + pulse * 0.4);
+          const size = Math.max(0.1, p.size * (0.85 + pulse * 0.15));
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, size, 0, Math.PI * 2);
+          ctx.fillStyle = p.isGold ? `rgba(212,168,83,${alpha.toFixed(3)})` : `rgba(199,62,58,${alpha.toFixed(3)})`;
+          ctx.fill();
+        }
+        requestAnimationFrame(animateParticles);
+      }
+
+      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      window.addEventListener('resize', () => {
+        resizeCanvas();
+        createParticles();
+      });
+      resizeCanvas();
+      createParticles();
+      if (!prefersReducedMotion) animateParticles(0);
+
+      /* =============================================
+           Mulai!
+        ============================================= */
+      init();
+    </script>
+  </body>
+</html>
